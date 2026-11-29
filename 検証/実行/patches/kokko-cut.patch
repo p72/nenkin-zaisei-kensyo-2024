@@ -1,7 +1,7 @@
 diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c" "b/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"
 --- "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"	2026-11-29 08:11:01.834174116 +0000
-+++ "b/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"	2026-11-29 09:50:22.452326644 +0000
-@@ -6,6 +6,87 @@
++++ "b/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"	2026-11-29 10:43:50.265564516 +0000
+@@ -6,6 +6,96 @@
  #include "set.h"
  #include "glva.h"
  
@@ -27,7 +27,8 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
 + * 均衡しなければ原本のとおり「均衡できませんでした」と出し、最終年度まで
 + * 調整し続けた状態で出力する。
 + *
-+ * 国庫負担の一部削減（KOKKO_RITU か KOKKO_GAKU_EN を指定したとき）
++ * 国庫負担の一部削減（KOKKO_RITU・KOKKO_GAKU_EN・KOKKO_GAKU_FILE のどれかを指定したとき）
++ *   値が0でも「指定した」とみなす（0 なら削減なし＝現行制度と同じ）。どれも指定しなければ全廃
 + *   KOKKO_RITU 被用者年金4制度の国庫負担を、実施年度以降この割合（0〜1）だけ減らす
 + *   KOKKO_GAKU_EN 実施年度以降、4制度の国庫負担の合計を毎年度この額（円・名目）
 + *              だけ減らす（run_pipeline.sh の KOKKO_GAKU〔億円〕から作る）。
@@ -42,6 +43,8 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
 +static double Kokko_Ritu = 0.;  /* 一部削減：減らす割合 */
 +static double Kokko_Gaku = 0.;  /* 一部削減：減らす額（円、毎年度・名目） */
 +static int Kokko_GakuFile = 0;  /* 1: 減らす額を年度ごとにファイルで与えた */
++static int Kokko_Bubun = 0;     /* 1: 一部削減（割合・額・ファイルのどれかを指定した） */
++static int Kokko_RituSet = 0;   /* 1: 一部削減を割合で指定した */
 +static double Kokko_GakuY[200]; /* [西暦下2桁] 減らす額（円・名目） */
 +
 +static void kokko_init(void){
@@ -52,8 +55,14 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
 +	if(env_kokko != NULL && atoi(env_kokko) > 2000){
 +		Kokko_Cut = atoi(env_kokko) - 2000;
 +		if(getenv("KOKKO_MODE") != NULL) Kokko_Mode = atoi(getenv("KOKKO_MODE"));
-+		if(getenv("KOKKO_RITU") != NULL) Kokko_Ritu = atof(getenv("KOKKO_RITU"));
-+		if(getenv("KOKKO_GAKU_EN") != NULL) Kokko_Gaku = atof(getenv("KOKKO_GAKU_EN"));
++		if(getenv("KOKKO_RITU") != NULL && getenv("KOKKO_RITU")[0] != '\0'){
++			Kokko_Ritu = atof(getenv("KOKKO_RITU"));
++			Kokko_Bubun = Kokko_RituSet = 1;
++		}
++		if(getenv("KOKKO_GAKU_EN") != NULL && getenv("KOKKO_GAKU_EN")[0] != '\0'){
++			Kokko_Gaku = atof(getenv("KOKKO_GAKU_EN"));
++			Kokko_Bubun = 1;
++		}
 +		if(getenv("KOKKO_GAKU_FILE") != NULL && getenv("KOKKO_GAKU_FILE")[0] != '\0'){
 +			FILE *fp;
 +			int y;
@@ -67,14 +76,14 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
 +				if(y >= 0 && y < 200) Kokko_GakuY[y] = a;
 +			}
 +			fclose(fp);
-+			Kokko_GakuFile = 1;
++			Kokko_GakuFile = Kokko_Bubun = 1;
 +		}
-+		if(Kokko_Ritu > 0. || Kokko_Gaku > 0. || Kokko_GakuFile){
++		if(Kokko_Bubun){
 +			Kokko_Mode = 1;      /* 一部削減は、マクロ経済スライドを延ばして均衡させる */
 +			if(Kokko_GakuFile)
 +				printf("厚生年金への国庫負担の削減：%d年度から年度ごとの額（%d年度 %.4f 億円）を減らし、マクロ経済スライドで調整（原本にないレバー）\n",
 +				       Kokko_Cut + 2000, Kokko_Cut + 2000, Kokko_GakuY[Kokko_Cut] / 1e8);
-+			else if(Kokko_Ritu > 0.)
++			else if(Kokko_RituSet)
 +				printf("厚生年金への国庫負担の削減：%d年度から %.10f の割合を減らし、マクロ経済スライドで調整（原本にないレバー）\n",
 +				       Kokko_Cut + 2000, Kokko_Ritu);
 +			else
@@ -89,7 +98,7 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
  
  void shus_shushi(int ks, int ke){
  	int k;
-@@ -14,10 +95,26 @@
+@@ -14,10 +104,26 @@
  	is=1;
  	ie=4;
  	
@@ -100,9 +109,9 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
  			Cc[ii][4][k-STTY]  =  Cc[ii][5][k-STTY] + Cc[ii][6][k-STTY]
  			                    + Cc[ii][7][k-STTY] + Cc[ii][8][k-STTY];
 +			if(Kokko_Cut > 0 && Kokko_Off == 0 && k >= Kokko_Cut){
-+				if(Kokko_Ritu > 0.){
++				if(Kokko_RituSet){
 +					Cc[ii][4][k-STTY] *= 1.0 - Kokko_Ritu;
-+				} else if(Kokko_Gaku > 0. || Kokko_GakuFile){
++				} else if(Kokko_Bubun){
 +					int jj;
 +					double tot = 0., g;
 +					for(jj=is; jj<=ie; jj++)
@@ -116,7 +125,7 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
  			Cc[ii][12][k-STTY] =  Cc[ii][13][k-STTY] + Cc[ii][14][k-STTY] + Cc[ii][15][k-STTY];
  			Cc[ii][11][k-STTY] =  Cc[ii][12][k-STTY] + Cc[ii][16][k-STTY]
  			                    + Cc[ii][17][k-STTY] + Cc[ii][18][k-STTY];
-@@ -197,6 +294,9 @@
+@@ -197,6 +303,9 @@
  	ii=0;
  	
  	k_jisseki = 24;
@@ -126,7 +135,7 @@ diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\2
  
  	kend = atoi(Cutrfile3) + 100;
  	kn = kend + 1;
-@@ -334,6 +434,46 @@
+@@ -334,6 +443,46 @@
  		printf("収束しませんでした\n");
  		return(1);
  	}
