@@ -91,6 +91,9 @@
 #                 報酬比例のマクロ経済スライドを延ばして均衡させる（KOKKO_MODE は使わない）
 #   KOKKO_GAKU 億円   国庫負担の一部削減の額版。KOKKO の年度以降、4制度の国庫負担の
 #                 合計を毎年度この額（名目）だけ減らす。KOKKO_RITU とどちらか一方
+#   KOKKO_GAKU_FILE パス  減らす額を年度ごとに与えるファイル（1行 = 西暦,円）。
+#                 GDP比一定の削減などに使う（勉強/応用編/国庫負担の削減.py が作る）。
+#                 KOKKO_RITU・KOKKO_GAKU とどれか一つ
 #   RYUHO   0/西暦4桁  第3号の保険料を厚生年金勘定に入れる「厚年留保案」の実施年度。
 #                 第3号（20〜59歳）が国民年金保険料相当額×RYUHO_RITU を払い、
 #                 その保険料を配偶者の被用者年金の保険料収入に足す
@@ -236,6 +239,7 @@ KOKKO="${KOKKO:-0}"
 KOKKO_MODE="${KOKKO_MODE:-0}"
 KOKKO_RITU="${KOKKO_RITU:-0}"
 KOKKO_GAKU="${KOKKO_GAKU:-0}"
+KOKKO_GAKU_FILE="${KOKKO_GAKU_FILE:-}"
 RYUHO="${RYUHO:-0}"
 RYUHO_RITU="${RYUHO_RITU:-1}"
 ZEI="${ZEI:-0}"
@@ -312,8 +316,14 @@ fi
 if [ "$KOKKO_RITU" != 0 ] && [ "$KOKKO_GAKU" != 0 ]; then
     die "KOKKO_RITU と KOKKO_GAKU はどちらか一方だけ指定してください"
 fi
-if { [ "$KOKKO_RITU" != 0 ] || [ "$KOKKO_GAKU" != 0 ]; } && [ "$KOKKO" = 0 ]; then
-    die "KOKKO_RITU・KOKKO_GAKU は KOKKO（実施年度）と一緒に指定してください"
+if [ -n "$KOKKO_GAKU_FILE" ]; then
+    [ -f "$KOKKO_GAKU_FILE" ] || die "KOKKO_GAKU_FILE が見つかりません: 「$KOKKO_GAKU_FILE」"
+    { [ "$KOKKO_RITU" = 0 ] && [ "$KOKKO_GAKU" = 0 ]; } \
+        || die "KOKKO_GAKU_FILE は KOKKO_RITU・KOKKO_GAKU と一緒に指定できません"
+    KOKKO_GAKU_FILE=$(cd "$(dirname "$KOKKO_GAKU_FILE")" && pwd)/$(basename "$KOKKO_GAKU_FILE")   # ⑤は別の場所で動くので絶対パスにする
+fi
+if { [ "$KOKKO_RITU" != 0 ] || [ "$KOKKO_GAKU" != 0 ] || [ -n "$KOKKO_GAKU_FILE" ]; } && [ "$KOKKO" = 0 ]; then
+    die "KOKKO_RITU・KOKKO_GAKU・KOKKO_GAKU_FILE は KOKKO（実施年度）と一緒に指定してください"
 fi
 if [ "$KOKKO" != 0 ] && { [ "$TOUGOU" != 0 ] || [ "$SAIMU" != 0 ]; }; then
     die "KOKKO は TOUGOU・SAIMU と組み合わせられません（報酬比例の一律削減が統一カット率・債務試算の前提と合わない）"
@@ -625,8 +635,8 @@ step "⑤ 厚生年金 収支計算 を実行（所得代替率）"
 # 国庫負担の廃止レバーは⑤が環境変数で受け取る（patches/kokko-cut.patch）
 if [ "$KOKKO" != 0 ]; then
     KOKKO_GAKU_EN=$(awk -v g="$KOKKO_GAKU" 'BEGIN{ printf "%.0f", g * 1e8 }')   # 億円 → 円（⑤の内部の単位）
-    export KOKKO_CUT="$KOKKO" KOKKO_MODE KOKKO_RITU KOKKO_GAKU_EN
-else unset KOKKO_CUT KOKKO_MODE KOKKO_RITU KOKKO_GAKU_EN; fi
+    export KOKKO_CUT="$KOKKO" KOKKO_MODE KOKKO_RITU KOKKO_GAKU_EN KOKKO_GAKU_FILE
+else unset KOKKO_CUT KOKKO_MODE KOKKO_RITU KOKKO_GAKU_EN KOKKO_GAKU_FILE; fi
 # 厚年留保案は④の出力（第3号の人数・保険料月額）から追加の保険料を作って⑤に渡す
 if [ "$RYUHO" != 0 ]; then
     RYUHO_FILE="$SUURI/emp/data/ryuho-$SHISAN-$SHISAN-$ECON-$WAKU-1120-$YOBI.csv"
@@ -691,7 +701,9 @@ if [ "$ICHIGO" != 0 ]; then
     fi
 fi
 if [ "$KOKKO" != 0 ]; then
-    if [ "$KOKKO_RITU" != 0 ] || [ "$KOKKO_GAKU" != 0 ]; then
+    if [ -n "$KOKKO_GAKU_FILE" ]; then
+        echo "  追加   厚生年金への国庫負担の削減 $KOKKO 年度・年度ごとの額 $KOKKO_GAKU_FILE（原本にないレバー・思考実験）"
+    elif [ "$KOKKO_RITU" != 0 ] || [ "$KOKKO_GAKU" != 0 ]; then
         echo "  追加   厚生年金への国庫負担の削減 $KOKKO 年度・割合 $KOKKO_RITU・額 $KOKKO_GAKU 億円（原本にないレバー・思考実験）"
     else
         echo "  追加   厚生年金への国庫負担の廃止 $KOKKO 年度・調整方法 $KOKKO_MODE（原本にないレバー・思考実験）"
