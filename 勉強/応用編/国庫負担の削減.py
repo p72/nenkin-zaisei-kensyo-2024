@@ -11,6 +11,8 @@
   予備番号 802  2027年度から、被用者年金4制度の国庫負担を毎年度 名目2兆円ずつ減らす（額は据え置き）
   予備番号 803  2027年度から、被用者年金4制度の国庫負担を毎年度 名目GDPの一定割合だけ減らす。
                 割合は2027年度の2兆円に当たる分（名目GDPは 基礎年金の赤字国債.py の推定と同じ作り方）
+  予備番号 821・822・823  801・802・803 と同じ削り方で、報酬比例の調整を現行制度のまま延ばさない
+                （KOKKO_MODE=2。均衡させずに、積立金がいつなくなるかを見る）
 
 使い方（リポジトリの直下で。通常試算 000 が流してあること）
   python3 勉強/応用編/国庫負担の削減.py run 3003         # 過去30年投影で 801・802・803 を流す
@@ -20,6 +22,8 @@
   python3 勉強/応用編/国庫負担の削減.py table 3003 3002   # 財政見通し対照表（勉強/応用編/図/）
   python3 勉強/応用編/国庫負担の削減.py kiji 3003 3002    # 記事「国庫負担を年2兆円削ったら」の表（GDP比一定）
   python3 勉強/応用編/国庫負担の削減.py zu                 # 記事の図（勉強/応用編/図/国庫負担の削減_*.png）
+  python3 勉強/応用編/国庫負担の削減.py run 3003 821 822 823   # 調整を延ばさない場合を流す
+  python3 勉強/応用編/国庫負担の削減.py nobasanai 3003     # 調整を延ばさない場合の積立金の行方
 """
 import importlib.util
 import os
@@ -77,6 +81,8 @@ def run(case, yobis=("801", "802", "803")):
     extra = {"801": lambda: dict(KOKKO_RITU=f"{ritu(case):.12f}"),
              "802": lambda: dict(KOKKO_GAKU=f"{CHO * 1e4:.0f}"),
              "803": lambda: dict(KOKKO_GAKU_FILE=gaku_file(case))}
+    for a, b in (("821", "801"), ("822", "802"), ("823", "803")):   # 調整を延ばさない（KOKKO_MODE=2）
+        extra[a] = (lambda b=b: dict(extra[b](), KOKKO_MODE="2"))
     for i, yobi in enumerate(yobis):
         env = dict(os.environ, KOKKO=str(START), YOBI=yobi, STEPS="45", **extra[yobi]())
         if i > 0:
@@ -309,6 +315,79 @@ def zu():
     out = os.path.join(HERE, "図", "国庫負担の削減_GDP比.png")
     fig.savefig(out, dpi=150, facecolor="white")
     print("書き出し:", out)
+    plt.close(fig)
+    zu_nobasanai(plt, INK, INK2, GRID)
+
+
+def zu_nobasanai(plt, INK, INK2, GRID):
+    """報酬比例の調整を延ばさない場合の積立度合（過去30年投影）"""
+    co, _ = K._modules()
+    v = "3003-3003-3003-3003"
+    have = [k for k in ("000", "803", "823", "821", "822") if os.path.exists(os.path.join(LOG, f"emp-{v}-1120-{k}.log"))]
+    if "823" not in have:
+        return
+    e = {k: co.read_emp(v, k, SH) for k in have}
+    sty = {"000": ("現行制度", "#222222", "-", 2.4), "803": ("GDP比一定・調整を延ばす（2035年度まで）", "#eb6834", "--", 2.0),
+           "823": ("GDP比一定・調整を延ばさない", "#eb6834", "-", 2.6), "821": ("定率・延ばさない", "#1f5fae", "-", 1.3),
+           "822": ("定額・延ばさない", "#8c8c8c", "-", 1.3)}
+    fig, ax = plt.subplots(figsize=(12, 6))
+    ys = list(range(2025, 2121))
+    for k in have:
+        lab, c, ls, lw = sty[k]
+        ax.plot(ys, [e[k][y]["積立度合"] for y in ys], color=c, ls=ls, lw=lw, label=lab)
+    ax.axhline(1.0, color=INK2, lw=0.9, ls=":")
+    ax.axhline(0.0, color=INK, lw=0.8)
+    ng = next(y for y in ys if e["823"][y]["年度末積立金"] < 0)
+    d1 = next(y for y in ys if e["823"][y]["積立度合"] < 0.995)
+    ax.annotate(f"{d1}年度に積立度合が1を下回る\n{ng}年度に積立金がマイナス", (ng, e["823"][ng]["積立度合"]),
+                xytext=(-230, -40), textcoords="offset points", fontsize=10, color="#b04a1a",
+                arrowprops=dict(arrowstyle="->", color="#b04a1a", lw=1))
+    ax.text(2026, 1.15, "財政均衡の条件（最終年度に給付1年分）", fontsize=9, color=INK2)
+    ax.set_xlim(2024, 2121)
+    ax.set_ylim(-4, 8)
+    ax.set_ylabel("積立度合（前年度末の積立金 ÷ その年度の支出、年分）")
+    ax.legend(fontsize=9.5, frameon=False, loc="lower left")
+    ax.grid(axis="y", color=GRID, lw=0.6)
+    ax.set_axisbelow(True)
+    ax.spines[["top", "right"]].set_visible(False)
+    fig.suptitle(f"過去30年投影：国庫負担を削っても報酬比例の調整を延ばさなかったら — 積立金は{ng}年度に底をつく（非公式の推定）",
+                 fontsize=12.5, color=INK)
+    fig.text(0.01, 0.01, "非公式：2024年財政検証の計算プログラムに独自のレバー（KOKKO_MODE=2：調整経路は現行制度のまま、均衡させない）を加えた思考実験。"
+             "厚生労働省の試算ではない。\n厚生年金（被用者年金4制度計）。2120年度より先は表示していない。積立金がマイナスのあとも計算プログラムは利子を払う形で計算を続ける（現実にはありえない）。",
+             fontsize=7.8, color=INK2, linespacing=1.5)
+    fig.tight_layout(rect=(0, 0.07, 1, 0.94))
+    out = os.path.join(HERE, "図", "国庫負担の削減_延ばさない.png")
+    fig.savefig(out, dpi=150, facecolor="white")
+    print("書き出し:", out)
+    plt.close(fig)
+
+
+def nobasanai(cases):
+    """報酬比例の調整を延ばさない場合（821・822・823）の積立金の行方（Markdown）"""
+    co, _ = K._modules()
+    for case in cases:
+        v = f"{case}-{case}-{case}-{case}"
+        e = {k: co.read_emp(v, k, SH) for k in ("000", "803", "821", "822", "823")}
+        print(f"\n## {CNAME[case]}ケース：報酬比例の調整を延ばさない場合\n")
+        print("| 削り方 | 積立度合が1を下回る年度 | 積立金がマイナスになる年度 | 年度の収支が赤字になる年度 | 2120年度末の積立金（名目） |")
+        print("|---|---|---|---|---|")
+        for k, lab in (("000", "現行制度"), ("803", "GDP比一定・調整を延ばす"), ("823", "GDP比一定・延ばさない"),
+                       ("821", "定率・延ばさない"), ("822", "定額・延ばさない")):
+            ys = sorted(y for y in e[k] if 2025 <= y <= 2120)
+            d1 = next((y for y in ys if e[k][y]["積立度合"] < 0.995), None)   # 2120年度の1.00（丸め）を除く
+            ng = next((y for y in ys if e[k][y]["年度末積立金"] < 0), None)
+            df = next((y for y in ys if e[k][y]["収支差引残"] < 0), None)
+            print(f"| {lab} | {d1 or 'なし'} | {ng or 'なし（2120年度まで）'} | {df or 'なし'} | {e[k][2120]['年度末積立金']:,.1f}兆円 |")
+        print("\n| 年度 | 現行制度 | GDP比一定・延ばさない | 積立度合 | 収支 |")
+        print("|---|---|---|---|---|")
+        for y in (2040, 2050, 2060, 2070, 2080, 2086, 2087, 2088, 2089, 2090, 2091, 2100, 2120):
+            t = e["823"][y]
+            print(f"| {y} | {e['000'][y]['年度末積立金']:,.1f} | {t['年度末積立金']:,.1f} | {t['積立度合']:.2f} | {t['収支差引残']:.1f} |")
+        y = next(y for y in sorted(e["823"]) if e["823"][y]["年度末積立金"] < 0) + 1
+        t = e["823"][y]
+        gap = t["支出合計"] - (t["保険料収入"] + t["国庫負担"] + t["その他収入"])
+        print(f"\n{y}年度：支出 {t['支出合計']:.1f}、保険料＋国庫負担＋その他 {t['保険料収入'] + t['国庫負担'] + t['その他収入']:.1f}、"
+              f"不足 {gap:.1f}兆円（支出の {gap / t['支出合計'] * 100:.1f}%、報酬比例の {gap / t['独自給付'] * 100:.1f}%）")
 
 
 if __name__ == "__main__":
@@ -327,5 +406,7 @@ if __name__ == "__main__":
         kiji(args)
     elif cmd == "zu":
         zu()
+    elif cmd == "nobasanai":
+        nobasanai(args)
     else:
         sys.exit(__doc__)
