@@ -86,6 +86,8 @@
 #                 1: マクロ経済スライドだけで調整する。均衡しないので⑤は
 #                    「最終年度まで調整しても均衡できませんでした」と出し、
 #                    最終年度まで調整し続けた状態を出力する（確かめる用）
+#                 2: 報酬比例・基礎年金の調整経路は現行制度のまま（延ばさない）で国庫負担を減らす。
+#                    均衡させないので、積立金がいつなくなるかを見る用。全廃・一部削減のどちらでも使える
 #   KOKKO_RITU 0〜1   国庫負担の一部削減（KOKKO と一緒に指定）。被用者年金4制度の
 #                 国庫負担を、KOKKO の年度以降この割合だけ減らす。現行制度と同じく
 #                 報酬比例のマクロ経済スライドを延ばして均衡させる（KOKKO_MODE は使わない）。
@@ -272,7 +274,7 @@ chk QX      "$QX"      1 2 3
 chk ROUDR   "$ROUDR"   1 2 3
 chk SAIMU   "$SAIMU"   0 1 2
 chk SANGO_MODE "$SANGO_MODE" 0 1
-chk KOKKO_MODE "$KOKKO_MODE" 0 1
+chk KOKKO_MODE "$KOKKO_MODE" 0 1 2
 chk ICHIGO_KYUFU "$ICHIGO_KYUFU" 0 1
 for v in SANGO NIGO ICHIGO KOKKO RYUHO ZEI; do
     eval "val=\$$v"
