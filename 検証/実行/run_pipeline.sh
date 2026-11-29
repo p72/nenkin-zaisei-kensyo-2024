@@ -86,6 +86,11 @@
 #                 1: マクロ経済スライドだけで調整する。均衡しないので⑤は
 #                    「最終年度まで調整しても均衡できませんでした」と出し、
 #                    最終年度まで調整し続けた状態を出力する（確かめる用）
+#   KOKKO_RITU 0〜1   国庫負担の一部削減（KOKKO と一緒に指定）。被用者年金4制度の
+#                 国庫負担を、KOKKO の年度以降この割合だけ減らす。現行制度と同じく
+#                 報酬比例のマクロ経済スライドを延ばして均衡させる（KOKKO_MODE は使わない）
+#   KOKKO_GAKU 億円   国庫負担の一部削減の額版。KOKKO の年度以降、4制度の国庫負担の
+#                 合計を毎年度この額（名目）だけ減らす。KOKKO_RITU とどちらか一方
 #   RYUHO   0/西暦4桁  第3号の保険料を厚生年金勘定に入れる「厚年留保案」の実施年度。
 #                 第3号（20〜59歳）が国民年金保険料相当額×RYUHO_RITU を払い、
 #                 その保険料を配偶者の被用者年金の保険料収入に足す
@@ -229,6 +234,8 @@ ICHIGO="${ICHIGO:-0}"
 ICHIGO_KYUFU="${ICHIGO_KYUFU:-0}"
 KOKKO="${KOKKO:-0}"
 KOKKO_MODE="${KOKKO_MODE:-0}"
+KOKKO_RITU="${KOKKO_RITU:-0}"
+KOKKO_GAKU="${KOKKO_GAKU:-0}"
 RYUHO="${RYUHO:-0}"
 RYUHO_RITU="${RYUHO_RITU:-1}"
 ZEI="${ZEI:-0}"
@@ -295,6 +302,18 @@ fi
 if [ "$ZEI" != 0 ] && { [ "$TOUGOU" != 0 ] || [ "$SAIMU" != 0 ] || [ "$KOKKO" != 0 ] || [ "$RYUHO" != 0 ] \
         || [ "$SANGO" != 0 ] || [ "$NIGO" != 0 ] || [ "$ICHIGO" != 0 ]; }; then
     die "ZEI はほかの独自レバーや TOUGOU・SAIMU と組み合わせられません"
+fi
+if ! awk -v r="$KOKKO_RITU" 'BEGIN{ exit !(r+0 >= 0 && r+0 < 1) }'; then
+    die "KOKKO_RITU の値が不正です: 「$KOKKO_RITU」（0 以上 1 未満）"
+fi
+if ! awk -v r="$KOKKO_GAKU" 'BEGIN{ exit !(r+0 >= 0) }'; then
+    die "KOKKO_GAKU の値が不正です: 「$KOKKO_GAKU」（0 以上）"
+fi
+if [ "$KOKKO_RITU" != 0 ] && [ "$KOKKO_GAKU" != 0 ]; then
+    die "KOKKO_RITU と KOKKO_GAKU はどちらか一方だけ指定してください"
+fi
+if { [ "$KOKKO_RITU" != 0 ] || [ "$KOKKO_GAKU" != 0 ]; } && [ "$KOKKO" = 0 ]; then
+    die "KOKKO_RITU・KOKKO_GAKU は KOKKO（実施年度）と一緒に指定してください"
 fi
 if [ "$KOKKO" != 0 ] && { [ "$TOUGOU" != 0 ] || [ "$SAIMU" != 0 ]; }; then
     die "KOKKO は TOUGOU・SAIMU と組み合わせられません（報酬比例の一律削減が統一カット率・債務試算の前提と合わない）"
@@ -604,7 +623,10 @@ step "⑤ 厚生年金 収支計算 を実行（所得代替率）"
 # （ここを素通しにしていたため、⑤が buffer overflow で落ちても「完了」と
 #  表示してしまっていた）
 # 国庫負担の廃止レバーは⑤が環境変数で受け取る（patches/kokko-cut.patch）
-if [ "$KOKKO" != 0 ]; then export KOKKO_CUT="$KOKKO" KOKKO_MODE; else unset KOKKO_CUT KOKKO_MODE; fi
+if [ "$KOKKO" != 0 ]; then
+    KOKKO_GAKU_EN=$(awk -v g="$KOKKO_GAKU" 'BEGIN{ printf "%.0f", g * 1e8 }')   # 億円 → 円（⑤の内部の単位）
+    export KOKKO_CUT="$KOKKO" KOKKO_MODE KOKKO_RITU KOKKO_GAKU_EN
+else unset KOKKO_CUT KOKKO_MODE KOKKO_RITU KOKKO_GAKU_EN; fi
 # 厚年留保案は④の出力（第3号の人数・保険料月額）から追加の保険料を作って⑤に渡す
 if [ "$RYUHO" != 0 ]; then
     RYUHO_FILE="$SUURI/emp/data/ryuho-$SHISAN-$SHISAN-$ECON-$WAKU-1120-$YOBI.csv"
@@ -618,7 +640,7 @@ fi
 if [ "$ZEI" != 0 ]; then export ZEI_KAISHI="$ZEI"; else unset ZEI_KAISHI; fi
 emplog="$SUURI/emp/log/emp-$SHISAN-$SHISAN-$ECON-$WAKU-1120-$YOBI.log"
 cd "$SUURI/emp" && set +e
-emp_stdin | "$SUURI/emp/exec/asys20" | tee "$emplog" | grep -A 4 "最終代替率\|国庫負担の廃止\|厚年留保案\|税方式\|均衡できません\|収束しません"
+emp_stdin | "$SUURI/emp/exec/asys20" | tee "$emplog" | grep -A 4 "最終代替率\|国庫負担の廃止\|国庫負担の削減\|厚年留保案\|税方式\|均衡できません\|収束しません"
 rc=${PIPESTATUS[1]}
 set -e
 if [ "$rc" != "0" ]; then
@@ -633,7 +655,7 @@ fi
 if [ "$RYUHO" != 0 ] && ! grep -q "厚年留保案：保険料率" "$emplog"; then
     die "RYUHO=$RYUHO を指定しましたが⑤にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
 fi
-if [ "$KOKKO" != 0 ] && ! grep -q "国庫負担の廃止" "$emplog"; then
+if [ "$KOKKO" != 0 ] && ! grep -q "国庫負担の廃止\|国庫負担の削減" "$emplog"; then
     die "KOKKO=$KOKKO を指定しましたが⑤にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
 fi
 
@@ -669,7 +691,11 @@ if [ "$ICHIGO" != 0 ]; then
     fi
 fi
 if [ "$KOKKO" != 0 ]; then
-    echo "  追加   厚生年金への国庫負担の廃止 $KOKKO 年度・調整方法 $KOKKO_MODE（原本にないレバー・思考実験）"
+    if [ "$KOKKO_RITU" != 0 ] || [ "$KOKKO_GAKU" != 0 ]; then
+        echo "  追加   厚生年金への国庫負担の削減 $KOKKO 年度・割合 $KOKKO_RITU・額 $KOKKO_GAKU 億円（原本にないレバー・思考実験）"
+    else
+        echo "  追加   厚生年金への国庫負担の廃止 $KOKKO 年度・調整方法 $KOKKO_MODE（原本にないレバー・思考実験）"
+    fi
 fi
 if [ "$RYUHO" != 0 ]; then
     echo "  追加   厚年留保案 $RYUHO 年度・保険料の割合 $RYUHO_RITU（原本にないレバー）"
