@@ -1,0 +1,156 @@
+diff -ruN "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c" "b/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"
+--- "a/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"	2026-12-28 02:29:37.106486127 +0000
++++ "b/\345\216\232\347\224\237\345\271\264\351\207\221/\345\217\216\346\224\257\350\250\210\347\256\227/shus_calc.c"	2026-12-28 02:29:37.168051943 +0000
+@@ -7,12 +7,32 @@
+ #include "glva.h"
+ 
+ 
++/* ICHIGO_ITEN（原本にないレバー・思考実験。検証/実行/patches/ichigo-kako-iten.patch）
++   ④が出した国民年金の積立金の移管額（ICHIGO_ITEN_EN、円）を、実施年度（ICHIGO_ITEN）の
++   前年度末に、厚生年金（制度1）の収入に足す。被用者年金4制度の均衡は合計で解くので、
++   どの制度に入れても報酬比例の水準は変わらない */
++static int Iten_Yr = -1;
++static double Iten_En = 0.;
++
++static void iten_init(void){
++	const char *y, *g;
++	if(Iten_Yr >= 0) return;
++	Iten_Yr = 0;
++	y = getenv("ICHIGO_ITEN");
++	g = getenv("ICHIGO_ITEN_EN");
++	if(y == NULL || g == NULL || atoi(y) < 2000) return;
++	Iten_Yr = atoi(y) - 2000;
++	Iten_En = atof(g);
++	printf("国民年金の積立金の受け入れ：%d年度末に %.6f 円（原本にないレバー）\n", Iten_Yr - 1 + 2000, Iten_En);
++}
++
+ void shus_shushi(int ks, int ke){
+ 	int k;
+ 	int is, ie, ii;
+ 	
+ 	is=1;
+ 	ie=4;
++	iten_init();
+ 	
+ 	for(k=ks; k<=ke; k++){
+ 		for(ii=is; ii<=ie; ii++){
+@@ -29,6 +49,7 @@
+ 			Cc[ii][0][k-STTY]  =  Cc[ii][1][k-STTY] + Cc[ii][3][k-STTY]  + Cc[ii][4][k-STTY]
+ 				                + Cc[ii][9][k-STTY] + Cc[ii][10][k-STTY];
+ 			Cc[ii][0][k-STTY] += Cc[ii][30][k-STTY];
++			if(Iten_Yr > 0 && ii == 1 && k == Iten_Yr - 1) Cc[ii][0][k-STTY] += Iten_En;
+ 			Cc[ii][19][k-STTY] =  Cc[ii][0][k-STTY] - Cc[ii][11][k-STTY];
+ 			
+ 			if(k > Kijun){
+diff -ruN "a/\345\233\275\346\260\221\345\271\264\351\207\221/siml.c" "b/\345\233\275\346\260\221\345\271\264\351\207\221/siml.c"
+--- "a/\345\233\275\346\260\221\345\271\264\351\207\221/siml.c"	2026-12-28 02:29:37.086568936 +0000
++++ "b/\345\233\275\346\260\221\345\271\264\351\207\221/siml.c"	2026-12-28 02:29:37.166445058 +0000
+@@ -97,6 +97,55 @@
+ 	 	seibetu = 0;
+ 	}
+ 
++	/* ICHIGO_KAKO（原本にないレバー・思考実験。検証/実行/patches/ichigo-kako-iten.patch）
++	   実施年度の前年度末に、第1号としての過去の被保険者期間（kikan）をすべて納付済期間にする。
++	   未納・免除・学生納付特例・若年者猶予の期間が納付済期間に変わる。付加年金は実際に納めた分のまま。
++	     ICHIGO_KAKO        実施年度（西暦4桁）。0/未設定なら何もしない
++	     ICHIGO_KAKO_HANI   1: いまの第1号とまだ受給していない元第1号（待期者）の両方（既定）
++	                        2: 実施年度の前年度末に第1号の人だけ
++	   すでに年金を受けている人（既裁定）の年金額は動かさない */
++	if( shubetu == 2 || shubetu == 5 )
++	{
++		const char *kako_env = getenv( "ICHIGO_KAKO" );
++		const char *hani_env = getenv( "ICHIGO_KAKO_HANI" );
++		int kako_nendo = ( kako_env != NULL ) ? atoi( kako_env ) : 0;
++		int kako_hani = ( hani_env != NULL ) ? atoi( hani_env ) : 1;
++		int taiki;
++		double kasan[2] = {0.,0.};
++		double kako_ninzu[2] = {0.,0.};
++
++		if( kako_nendo > 0 && nendo == kako_nendo )
++		{
++			for( taiki = 0 ; taiki <= ( ( kako_hani == 2 ) ? 0 : 1 ) ; taiki++ )
++			{
++				for( nenrei = MIN_HIHO_NENREI ; nenrei <= MAX_HIHO_NENREI ; nenrei++ )
++				{
++					for( kikan = 0 ; kikan <= MAX_HIHO_KIKAN ; kikan++ )
++					{
++						struct hihokensha *h = ( taiki == 0 )
++						 ? &Hihokensha[nendo - 1 - SHONENDO][nenrei - MIN_HIHO_NENREI][kikan]
++						 : &Taikisha[nendo - 1 - SHONENDO][nenrei - MIN_HIHO_NENREI][kikan];
++
++						kako_ninzu[taiki] += h->ninzu;
++						kasan[taiki] += h->ninzu * ( h->kikan - h->noufu );
++						h->noufu = h->kikan;
++						h->gakusei = 0.;
++						h->wakamono = 0.;
++						for( dankai = 0 ; dankai < MENJO_DANKAI ; dankai++ )
++						{
++							for( kokko = 0 ; kokko <= KOKKO_HIKIAGE - 1 ; kokko++ )
++							{
++								h->menjo[dankai][kokko] = 0.;
++							}
++						}
++					}
++				}
++			}
++			printf( "過去の第1号期間を全部納付に: %d年度 種別%d 範囲%d 被保険者 %.0f人 増えた納付済期間 %.0f人年 / 待期者 %.0f人 %.0f人年\n" ,
++				kako_nendo , shubetu , kako_hani , kako_ninzu[0] , kasan[0] , kako_ninzu[1] , kasan[1] );
++		}
++	}
++
+ 	if( Kako_Saimu == 0 || nendo <= Kugiri_Nendo )
+ 	{
+ 		for( nenrei = MIN_HIHO_NENREI ; nenrei <= MAX_HIHO_NENREI ; nenrei++ )
+diff -ruN "a/\345\237\272\347\244\216\345\271\264\351\207\221/tyousei.c" "b/\345\237\272\347\244\216\345\271\264\351\207\221/tyousei.c"
+--- "a/\345\237\272\347\244\216\345\271\264\351\207\221/tyousei.c"	2026-12-28 02:29:37.096560783 +0000
++++ "b/\345\237\272\347\244\216\345\271\264\351\207\221/tyousei.c"	2026-12-28 02:29:37.166765283 +0000
+@@ -228,6 +228,49 @@
+ 	}
+ 
+ 
++	/* ICHIGO_ITEN（原本にないレバー・思考実験。検証/実行/patches/ichigo-kako-iten.patch）
++	   実施年度の前年度末に、国民年金勘定の積立金のうち余る分を厚生年金勘定へ一括で移す。
++	   余る分 X は、移したあとも T_NENDO の前年度末の積立金が T_NENDO の支出の T_DOAI 年分
++	   （原本の有限均衡の条件）をちょうど満たす額。給付水準の調整が不要（天井）の場合だけ X > 0 になる。
++	   ⑤は、ここで出す額を同じ時点の厚生年金の積立金に足す */
++	{
++		const char *iten_env = getenv( "ICHIGO_ITEN" );
++		int iten_nendo = ( iten_env != NULL ) ? atoi( iten_env ) : 0;
++		double iten_gaku , ruiseki , saitei;
++
++		if( iten_nendo > 0 )
++		{
++			ruiseki = 1.;
++			for( nendo = iten_nendo ; nendo <= T_NENDO - 1 ; nendo++ )
++			{
++				ruiseki *= interest_rate[nendo - ECON_SHONENDO];
++			}
++			iten_gaku = ( Tumitate[T_NENDO - 1 - SHONENDO] - Shishutu[T_NENDO - SHONENDO] * T_DOAI ) / ruiseki;
++			if( iten_gaku < 0. )
++			{
++				iten_gaku = 0.;
++			}
++
++			ruiseki = 1.;
++			saitei = Tumitate[iten_nendo - 1 - SHONENDO];
++			for( nendo = iten_nendo - 1 ; nendo <= SAISHUNENDO ; nendo++ )
++			{
++				if( nendo >= iten_nendo )
++				{
++					ruiseki *= interest_rate[nendo - ECON_SHONENDO];
++				}
++				Tumitate[nendo - SHONENDO] -= iten_gaku * ruiseki;
++				if( nendo <= T_NENDO - 1 && Tumitate[nendo - SHONENDO] < saitei )
++				{
++					saitei = Tumitate[nendo - SHONENDO];
++				}
++			}
++			printf( "国民年金の積立金の移管,%d,%.6f,%.6f,%.6f\n" , iten_nendo , iten_gaku ,
++				Tumitate[iten_nendo - 1 - SHONENDO] , saitei );
++		}
++	}
++
++
+ 	printf( "最終カット率 %11.9e\n" , 
+ 		cut_ruiseki[S_C_NENDO - ECON_SHONENDO][S_C_NENDO - ECON_SHONENDO][UNDER_63 - NENREI_SUM] );
+ 
