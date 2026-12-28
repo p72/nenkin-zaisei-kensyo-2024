@@ -68,6 +68,15 @@
 #                 ③の出力は nat/rslt-ichigo<年度>・nat/data-ichigo<年度> に分けて書き、④はそこを
 #                 読む（通常試算の③の出力は上書きしない）。ICHIGO と一緒に、③④⑤を流す
 #                 （例 STEPS=345 YOBI=602 ICHIGO=2027 ICHIGO_KYUFU=1）。
+#   ICHIGO_KAKO 0/1/2  ICHIGO_KYUFU に加えて、実施年度より前の第1号の期間も全部「納付済」にする
+#                 （patches/ichigo-kako-iten.patch）。1 なら、いまの第1号と、まだ年金を受けて
+#                 いない元第1号（待期者）の両方。2 なら、いまの第1号だけ。すでに年金を受けている人の
+#                 年金額は動かさない。③の出力は nat/rslt-ichigo<年度>-kako<値> などに分けて書く。
+#   ICHIGO_ITEN 0/1  ICHIGO で余る国民年金の積立金を、実施年度の前年度末に厚生年金勘定へ一括で
+#                 移す（同じパッチ）。移す額は④が、移したあとも国民年金が2120年度に積立度合1
+#                 （原本の有限均衡の条件）をちょうど満たすように決め、⑤がそれを厚生年金の積立金に足す。
+#                 国民年金と厚生年金の運用利回りは同じ前提なので、毎年度の余りをその都度移しても
+#                 結果は同じになる。④と⑤を続けて流す（例 STEPS=345）。
 #   KOKKO   0/西暦4桁  厚生年金への国庫負担の廃止の実施年度（思考実験）。
 #                 ⑤収支計算で、被用者年金4制度の「国庫負担」を実施年度以降
 #                 収入に入れない（patches/kokko-cut.patch）。基礎年金拠出金は
@@ -238,6 +247,8 @@ SANGO_NOUFU="${SANGO_NOUFU:-1}"
 SANGO_MODE="${SANGO_MODE:-0}"
 ICHIGO="${ICHIGO:-0}"
 ICHIGO_KYUFU="${ICHIGO_KYUFU:-0}"
+ICHIGO_KAKO="${ICHIGO_KAKO:-0}"
+ICHIGO_ITEN="${ICHIGO_ITEN:-0}"
 KOKKO="${KOKKO:-0}"
 KOKKO_MODE="${KOKKO_MODE:-0}"
 KOKKO_RITU="${KOKKO_RITU-}"          # 空＝指定なし。0 は「削減なし」として扱う（全廃と区別する）
@@ -276,6 +287,8 @@ chk SAIMU   "$SAIMU"   0 1 2
 chk SANGO_MODE "$SANGO_MODE" 0 1
 chk KOKKO_MODE "$KOKKO_MODE" 0 1 2
 chk ICHIGO_KYUFU "$ICHIGO_KYUFU" 0 1
+chk ICHIGO_KAKO "$ICHIGO_KAKO" 0 1 2
+chk ICHIGO_ITEN "$ICHIGO_ITEN" 0 1
 for v in SANGO NIGO ICHIGO KOKKO RYUHO ZEI; do
     eval "val=\$$v"
     case "$val" in
@@ -287,6 +300,15 @@ done
 if [ "$ICHIGO_KYUFU" = 1 ]; then
     [ "$ICHIGO" != 0 ] || die "ICHIGO_KYUFU=1 は ICHIGO（実施年度）と一緒に指定してください"
     case "$STEPS" in *3*4*) ;; *) die "ICHIGO_KYUFU=1 のときは③と④を流してください（例 STEPS=345）" ;; esac
+fi
+if [ "$ICHIGO_KAKO" != 0 ] && [ "$ICHIGO_KYUFU" != 1 ]; then
+    die "ICHIGO_KAKO は ICHIGO_KYUFU=1 と一緒に指定してください"
+fi
+if [ "$ICHIGO_ITEN" = 1 ]; then
+    [ "$ICHIGO" != 0 ] || die "ICHIGO_ITEN=1 は ICHIGO（実施年度）と一緒に指定してください"
+    case "$STEPS" in *4*5*) ;; *) die "ICHIGO_ITEN=1 のときは④と⑤を続けて流してください（例 STEPS=345）" ;; esac
+    { [ "$TOUGOU" = 0 ] && [ "$SAIMU" = 0 ] && [ "$KOKKO" = 0 ] && [ "$SANGO" = 0 ] && [ "$NIGO" = 0 ]; } \
+        || die "ICHIGO_ITEN は TOUGOU・SAIMU・KOKKO・SANGO・NIGO と組み合わせられません"
 fi
 if ! awk -v r="$SANGO_NOUFU" 'BEGIN{ exit !(r+0 > 0 && r+0 <= 1) }'; then
     die "SANGO_NOUFU の値が不正です: 「$SANGO_NOUFU」（0 より大きく 1 以下）"
@@ -415,6 +437,11 @@ if [ "${SKIP_BUILD:-0}" != "1" ]; then
         cd "$BUILD" && patch -p1 --no-backup-if-mismatch < "$HERE/patches/ichigo-kyufu.patch"
     fi
 
+    if [ "$ICHIGO_KAKO" != 0 ] || [ "$ICHIGO_ITEN" = 1 ]; then
+        step "過去の第1号期間・国民年金の積立金の移管のレバーを③④⑤に当てる（patches/ichigo-kako-iten.patch）"
+        cd "$BUILD" && patch -p1 --no-backup-if-mismatch < "$HERE/patches/ichigo-kako-iten.patch"
+    fi
+
     if [ "$KOKKO" != 0 ] || [ "$RYUHO" != 0 ] || [ "$ZEI" != 0 ]; then
         step "厚生年金への国庫負担の廃止レバーを⑤収支計算に当てる（patches/kokko-cut.patch）"
         cd "$BUILD" && patch -p1 --no-backup-if-mismatch < "$HERE/patches/kokko-cut.patch"
@@ -470,6 +497,7 @@ done
 # ICHIGO_KYUFU は③の出力を通常試算と別の場所に書き、④はそこを読む
 if [ "$ICHIGO_KYUFU" = 1 ]; then
     NAT_TAG="ichigo$ICHIGO"
+    [ "$ICHIGO_KAKO" = 0 ] || NAT_TAG="$NAT_TAG-kako$ICHIGO_KAKO"
     sed -i -e "s|/nat/rslt,|/nat/rslt-$NAT_TAG,|" -e "s|/nat/data,|/nat/data-$NAT_TAG,|" "$SUURI/nat/io_file/outfile.csv"
     sed -i -e "s|/nat/data,|/nat/data-$NAT_TAG,|" "$SUURI/bas/io_file/infile.csv"
     mkdir -p "$SUURI/nat/rslt-$NAT_TAG" "$SUURI/nat/data-$NAT_TAG"
@@ -546,9 +574,15 @@ step "③ 国民年金 を実行"
 natlog=/dev/null
 if [ "$ICHIGO_KYUFU" = 1 ]; then
     export ICHIGO_KYUFU="$ICHIGO"
-    natlog="$SUURI/nat/log/nat-$SHISAN-$ECON-$WAKU-ichigo$ICHIGO.log"
+    natlog="$SUURI/nat/log/nat-$SHISAN-$ECON-$WAKU-$NAT_TAG.log"
 else
     unset ICHIGO_KYUFU
+fi
+kako_hani="$ICHIGO_KAKO"
+if [ "$kako_hani" != 0 ]; then
+    export ICHIGO_KAKO="$ICHIGO" ICHIGO_KAKO_HANI="$kako_hani"
+else
+    unset ICHIGO_KAKO ICHIGO_KAKO_HANI
 fi
 cd "$SUURI/nat" && "$SUURI/nat/exec/ver0000.out" \
     "$SUURI/nat/io_file/infile.csv" "$SUURI/nat/io_file/outfile.csv" \
@@ -558,7 +592,11 @@ cd "$SUURI/nat" && "$SUURI/nat/exec/ver0000.out" \
 if [ "$natlog" != /dev/null ] && ! grep -q "第1号の給付を第3号並みに" "$natlog"; then
     die "ICHIGO_KYUFU=1 を指定しましたが③にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
 fi
+if [ "$kako_hani" != 0 ] && ! grep -q "過去の第1号期間を全部納付に" "$natlog"; then
+    die "ICHIGO_KAKO を指定しましたが③にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
+fi
 [ "$natlog" != /dev/null ] && ICHIGO_KYUFU=1
+ICHIGO_KAKO="$kako_hani"
 fi
 
 # ④ 基礎年金（引数17個。順番は原本の jikko_bas.sh と cntl.c:28-60）
@@ -580,12 +618,13 @@ run_bas() {   # run_bas <予備番号> <カット率固定 0/1>
     else
         unset ICHIGO_SANGO
     fi
+    if [ "$ICHIGO_ITEN" = 1 ]; then ichigo_iten_nendo="$ICHIGO"; else ichigo_iten_nendo=0; fi
     cd "$SUURI/bas" && set +e
-    "$SUURI/bas/exec/ver0000.out" \
+    ICHIGO_ITEN="$ichigo_iten_nendo" "$SUURI/bas/exec/ver0000.out" \
         "$SUURI/bas/io_file/infile.csv" "$SUURI/bas/io_file/outfile.csv" \
         "$SHISAN" "$SHISAN" "$ECON" "$WAKU" "$WAKU" "$1" \
         "$SAIMU" "$CARRY" "$DMACRO" 0 2031 3 "$TOUGOU" "$2" 0 \
-        | tee "$baslog" | grep -E "終了年度|カット率|給付率|代替率換算|号別被保険者の保険料負担|第1号の第3号登録"
+        | tee "$baslog" | grep -E "終了年度|カット率|給付率|代替率換算|号別被保険者の保険料負担|第1号の第3号登録|積立金の移管"
     rc=${PIPESTATUS[0]}
     set -e
     if [ "$rc" != "0" ]; then
@@ -598,6 +637,10 @@ run_bas() {   # run_bas <予備番号> <カット率固定 0/1>
     fi
     if [ "$ICHIGO" != 0 ] && ! grep -q "第1号の第3号登録" "$baslog"; then
         die "ICHIGO=$ICHIGO を指定しましたが④にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
+    fi
+    if [ "$ICHIGO_ITEN" = 1 ]; then
+        ICHIGO_ITEN_EN=$(awk -F, '$1=="国民年金の積立金の移管"{print $3}' "$baslog")
+        [ -n "$ICHIGO_ITEN_EN" ] || die "ICHIGO_ITEN=1 を指定しましたが④にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
     fi
 }
 
@@ -660,7 +703,8 @@ fi
 if [ "$ZEI" != 0 ]; then export ZEI_KAISHI="$ZEI"; else unset ZEI_KAISHI; fi
 emplog="$SUURI/emp/log/emp-$SHISAN-$SHISAN-$ECON-$WAKU-1120-$YOBI.log"
 cd "$SUURI/emp" && set +e
-emp_stdin | "$SUURI/emp/exec/asys20" | tee "$emplog" | grep -A 4 "最終代替率\|国庫負担の廃止\|国庫負担の削減\|厚年留保案\|税方式\|均衡できません\|収束しません"
+emp_stdin | ICHIGO_ITEN="$([ "$ICHIGO_ITEN" = 1 ] && echo "$ICHIGO" || echo 0)" ICHIGO_ITEN_EN="${ICHIGO_ITEN_EN:-0}" \
+    "$SUURI/emp/exec/asys20" | tee "$emplog" | grep -A 4 "最終代替率\|国庫負担の廃止\|国庫負担の削減\|厚年留保案\|税方式\|積立金の受け入れ\|均衡できません\|収束しません"
 rc=${PIPESTATUS[1]}
 set -e
 if [ "$rc" != "0" ]; then
@@ -669,6 +713,9 @@ if [ "$rc" != "0" ]; then
     exit "$rc"
 fi
 # パッチの当たっていない⑤に環境変数だけ渡すと黙って通常試算になるので止める
+if [ "$ICHIGO_ITEN" = 1 ] && ! grep -q "国民年金の積立金の受け入れ" "$emplog"; then
+    die "ICHIGO_ITEN=1 を指定しましたが⑤にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
+fi
 if [ "$ZEI" != 0 ] && ! grep -q "税方式：保険料率" "$emplog"; then
     die "ZEI=$ZEI を指定しましたが⑤にレバーが効いていません（ビルドにパッチが当たっていない）。SKIP_BUILD を外してください"
 fi
@@ -707,8 +754,10 @@ fi
 if [ "$ICHIGO" != 0 ]; then
     echo "  追加   第1号の第3号登録 $ICHIGO 年度（原本にないレバー・思考実験）"
     if [ "$ICHIGO_KYUFU" = 1 ]; then
-        echo "         給付も第3号並み（③の出力は nat/rslt-ichigo$ICHIGO・nat/data-ichigo$ICHIGO）"
+        echo "         給付も第3号並み（③の出力は nat/rslt-$NAT_TAG・nat/data-$NAT_TAG）"
     fi
+    [ "$ICHIGO_KAKO" = 0 ] || echo "         過去の第1号期間も全部納付（範囲 $ICHIGO_KAKO）"
+    [ "$ICHIGO_ITEN" = 0 ] || echo "         国民年金の余った積立金 $ICHIGO_ITEN_EN 円を厚生年金へ移管"
 fi
 if [ "$KOKKO" != 0 ]; then
     if [ -n "$KOKKO_GAKU_FILE" ]; then
