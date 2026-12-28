@@ -22,6 +22,12 @@ def tokubetu(case, y):
     return A.series(b["収支見通し"], "国庫（特別国庫）")
 
 
+def wakareme(a, b, n):
+    """現行 a と試算 b で損得が分かれる報酬比例の月額（万円、1人分・基礎年金が満額）。下がらなければ None"""
+    sage = 1 - b["model_hirei"][n] / a["model_hirei"][n]
+    return (b["model_kiso"][n] - a["model_kiso"][n]) / 2 / sage / 1e4 if sage > 1e-9 else None
+
+
 def main():
     for case, name in CASES:
         R = {y: A.load_run(SUURI, case, y, y) for y in YOBI}
@@ -42,6 +48,11 @@ def main():
             Q = lambda y: (R[y]["kyo_total"][n] - R[y]["kn_kyoshutu"][n]) / 1e12
             print(f"| | {n} | {T('000'):.1f}／{T('602'):.1f}／{T('603'):.1f} | {K('000'):.1f}／{K('602'):.1f}／{K('604'):.1f} | {Q('000'):.1f}→{Q('604'):.1f} | "
                   f"{R['000']['model_total'][n] / 1e4:.1f}（{R['000']['model_kiso'][n] / 1e4:.1f}／{R['000']['model_hirei'][n] / 1e4:.1f}）→{R['604']['model_total'][n] / 1e4:.1f}（{R['604']['model_kiso'][n] / 1e4:.1f}／{R['604']['model_hirei'][n] / 1e4:.1f}） |")
+        w = {n: wakareme(R["000"], R["604"], n) for n in range(2027, 2121)}
+        lo = min((n for n in w if w[n] is not None), key=w.get, default=None)
+        print("\n損得が分かれる報酬比例の月額（万円）：" + ("報酬比例が下がらないので、なし" if lo is None else
+              "、".join(f"{n}年度 {w[n]:.1f}" for n in (2040, 2060) if w[n]) + f"、最も低い{lo}年度 {w[lo]:.1f}")
+              + "。平均賃金で40年の人の報酬比例は " + "、".join(f"{n}年度 {R['000']['model_hirei'][n] / 1e4:.1f}" for n in (2027, 2040, 2060)))
         # 検算：移管は2つの勘定の間の移動なので、2026年度末の合計は変わらない
         a = R["603"]["kn_tumitate"][2026] + R["603"]["kou_tumitate"][2026] * 1e8
         b = R["604"]["kn_tumitate"][2026] + R["604"]["kou_tumitate"][2026] * 1e8
