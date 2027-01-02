@@ -1,7 +1,7 @@
 # 日本の公的年金と世代間格差　試算 01
 2027年1月2日版
 
-[シミュレーター](out/pension_cohorts_v1.html) ・ [生年別の集計](cohorts.csv) ・ [年度別の収支](annual.csv) ・ [データの出典](sources.json)
+[解説記事と今後の工程表（第1版）](../../勉強/応用編/世代間格差_第1版.md) ・ [シミュレーター](out/pension_cohorts_v1.html) ・ [生年別の集計](cohorts.csv) ・ [年度別の収支](annual.csv) ・ [データの出典](sources.json)
 
 GitHub上ではHTMLのコードが表示される。ファイルをダウンロードしてブラウザで開くと、オフラインで試算できる。
 
