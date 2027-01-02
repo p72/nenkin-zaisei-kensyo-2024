@@ -3,9 +3,19 @@
 <style>
 [hidden]{display:none!important}.wide{grid-column:span 2}*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#152f40;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1110px;margin:auto;padding:24px}header{background:#112f42;color:#fff}header main{padding-block:27px}h1{font-size:clamp(23px,4vw,34px);margin:6px 0}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:17px 0 5px}b,summary{font-weight:650}small,.hint,label{color:#4c6471;font-size:13px}header small{color:#89d8c9;letter-spacing:.1em}p{margin:6px 0}section,details{padding:20px;border:1px solid #dbe3e6;border-radius:12px;background:white;margin:0 0 16px}summary{cursor:pointer}select,button{font:inherit;font-size:14px;color:inherit;background:white;border-radius:7px;border:1px solid #bccdd3;padding:9px;max-width:100%;cursor:pointer}select{display:block;width:100%;margin-top:3px;color:#163445;font-weight:600}button{color:#006e68;font-weight:600}button:hover{background:#eef8f7}button:disabled{opacity:.55}label{font-weight:500;display:block}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}#focus{background:#e5f4ef;padding:12px 15px;border-left:4px solid #118377;margin:12px 0}#plot svg{display:block;width:100%;height:auto}#plot{margin-top:10px}.wrap{overflow:auto;max-height:430px;margin:10px 0}table{border-spacing:0;white-space:nowrap;width:100%;font-size:14px}td,th{text-align:right;border-bottom:1px solid #e1e8eb;padding:8px 11px;background:#fff}th{font-weight:600;background:#eff3f5;position:sticky;top:0;z-index:1;font-size:13px}td:first-child,th:first-child{position:sticky;left:0;text-align:left;z-index:1}th:first-child{z-index:2}tr.hi td{background:#e5f4ef}tbody tr:hover td{background:#f0f8fc}td button{border:none;padding:1px 4px;background:none;text-decoration:underline}.num{font-size:clamp(21px,3vw,27px);font-weight:650;white-space:nowrap}.tile{padding:8px 12px;border-left:2px solid #8cb4c0}.tile:first-child{border-color:#0a877a}a{color:#006f71}li{margin:5px 0}#refs{padding-left:22px}#refs li{font-size:14px}.note{color:#86490b;font-size:13px;margin-top:9px}.tag{display:inline-block;background:#def1ec;color:#096459;border-radius:5px;padding:1px 6px}#controls .row{margin-bottom:12px}
 @media(max-width:730px){main{padding:12px}section,details{padding:14px}.grid{grid-template-columns:1fr 1fr;gap:10px}select{font-size:14px;padding:8px 4px}h2{font-size:17px}td,th{padding:7px 9px}body{font-size:14px}.tile{padding:4px 8px}.wide{grid-column:span 2}}@media print{button{display:none}section{break-inside:avoid}main{padding:0}.wrap{max-height:none;overflow:visible}table{font-size:10px}th,td{padding:3px}}
+.header-links{display:flex;flex-wrap:wrap;gap:8px 12px;margin-top:10px}
+.header-links a{display:inline-flex;align-items:center;min-height:44px;color:#a3ebdf;font-size:14px;font-weight:600;text-underline-offset:4px}
+.header-links a:hover,.header-links a:focus-visible{color:#fff}
+.header-links a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media print{.header-links a{color:inherit}}
 </style>
 <header><main><small>日本の公的年金　 /　試算 01　 /　2027.01.02</small>
-<h1>生まれ年で見る年金の負担と給付</h1><div>20歳からの保険料と、65歳からの老齢年金を月ごとに計算。金額は2025年度の購買力で比較します。</div></main></header>
+<h1>生まれ年で見る年金の負担と給付</h1><div>20歳からの保険料と、65歳からの老齢年金を月ごとに計算。金額は2025年度の購買力で比較します。</div>
+<nav class="header-links" aria-label="関連記事とソースコード">
+<a href="https://p72.github.io/nenkin-zaisei-kensyo-2024/%E5%8B%89%E5%BC%B7/%E5%BF%9C%E7%94%A8%E7%B7%A8/%E4%B8%96%E4%BB%A3%E9%96%93%E6%A0%BC%E5%B7%AE_%E7%AC%AC1%E7%89%88.html" target="_blank" rel="noopener">解説記事を読む</a>
+<a href="https://github.com/p72/nenkin-zaisei-kensyo-2024" target="_blank" rel="noopener">GitHubリポジトリ</a>
+</nav>
+</main></header>
 <main>
 <section id="controls">
 <div class="row"><b>比較の条件</b><button id="reset">初期設定に戻す</button></div>
