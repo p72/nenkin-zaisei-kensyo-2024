@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const D=require('./inputs.json'),m=require('./model.js')(D);
+const D=require('../../データ/v1/inputs.json'),m=require('../../計算モデル/v1/model.js')(D);
 const run=(b,p)=>m.simulate(b,p,true),at=(det,t)=>det.monthly.find(r=>r[0]===t);
 let count=0;const eq=(x,y,tol=.00001)=>{assert(Math.abs(x-y)<tol,x+' versus '+y);count++};
 let n=run(1941,{life:85}),e=run(1961,{plan:'E',life:85});
