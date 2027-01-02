@@ -1,0 +1,60 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>生まれ年で見る公的年金｜世代別シミュレーター</title>
+<style>
+[hidden]{display:none!important}.wide{grid-column:span 2}*{box-sizing:border-box}body{margin:0;background:#f3f5f6;color:#152f40;font:15px/1.65 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1110px;margin:auto;padding:24px}header{background:#112f42;color:#fff}header main{padding-block:27px}h1{font-size:clamp(23px,4vw,34px);margin:6px 0}h2{font-size:19px;margin:0 0 10px}h3{font-size:16px;margin:17px 0 5px}b,summary{font-weight:650}small,.hint,label{color:#4c6471;font-size:13px}header small{color:#89d8c9;letter-spacing:.1em}p{margin:6px 0}section,details{padding:20px;border:1px solid #dbe3e6;border-radius:12px;background:white;margin:0 0 16px}summary{cursor:pointer}select,button{font:inherit;font-size:14px;color:inherit;background:white;border-radius:7px;border:1px solid #bccdd3;padding:9px;max-width:100%;cursor:pointer}select{display:block;width:100%;margin-top:3px;color:#163445;font-weight:600}button{color:#006e68;font-weight:600}button:hover{background:#eef8f7}button:disabled{opacity:.55}label{font-weight:500;display:block}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}#focus{background:#e5f4ef;padding:12px 15px;border-left:4px solid #118377;margin:12px 0}#plot svg{display:block;width:100%;height:auto}#plot{margin-top:10px}.wrap{overflow:auto;max-height:430px;margin:10px 0}table{border-spacing:0;white-space:nowrap;width:100%;font-size:14px}td,th{text-align:right;border-bottom:1px solid #e1e8eb;padding:8px 11px;background:#fff}th{font-weight:600;background:#eff3f5;position:sticky;top:0;z-index:1;font-size:13px}td:first-child,th:first-child{position:sticky;left:0;text-align:left;z-index:1}th:first-child{z-index:2}tr.hi td{background:#e5f4ef}tbody tr:hover td{background:#f0f8fc}td button{border:none;padding:1px 4px;background:none;text-decoration:underline}.num{font-size:clamp(21px,3vw,27px);font-weight:650;white-space:nowrap}.tile{padding:8px 12px;border-left:2px solid #8cb4c0}.tile:first-child{border-color:#0a877a}a{color:#006f71}li{margin:5px 0}#refs{padding-left:22px}#refs li{font-size:14px}.note{color:#86490b;font-size:13px;margin-top:9px}.tag{display:inline-block;background:#def1ec;color:#096459;border-radius:5px;padding:1px 6px}#controls .row{margin-bottom:12px}
+@media(max-width:730px){main{padding:12px}section,details{padding:14px}.grid{grid-template-columns:1fr 1fr;gap:10px}select{font-size:14px;padding:8px 4px}h2{font-size:17px}td,th{padding:7px 9px}body{font-size:14px}.tile{padding:4px 8px}.wide{grid-column:span 2}}@media print{button{display:none}section{break-inside:avoid}main{padding:0}.wrap{max-height:none;overflow:visible}table{font-size:10px}th,td{padding:3px}}
+</style>
+<header><main><small>日本の公的年金　 /　試算 01　 /　2027.01.02</small>
+<h1>生まれ年で見る年金の負担と給付</h1><div>20歳からの保険料と、65歳からの老齢年金を月ごとに計算。金額は2025年度の購買力で比較します。</div></main></header>
+<main>
+<section id="controls">
+<div class="row"><b>比較の条件</b><button id="reset">初期設定に戻す</button></div>
+<div class="grid">
+<label>加入する制度<select id="plan"><option value="N">国民年金・自営業等</option><option value="E">厚生年金・会社員</option></select></label>
+<label>性別<select id="sex"><option value="m">男性</option><option value="f">女性</option></select></label>
+<label>受給期間の設定<select id="life"><option value="0">生存確率を反映</option></select></label>
+<label>実質割引率（年率）<select id="disc"><option value="0">0%</option><option value="0.005">0.5%</option><option value="0.01" selected>1%</option><option value="0.015">1.5%</option><option value="0.02">2%</option><option value="0.03">3%</option></select></label>
+<label class="wide">将来の賃金と年金額<select id="scenario"><option value="slide">実質賃金＋0.5%・基礎年金を調整</option><option value="wage">実質賃金 年＋0.5%・調整なし</option><option value="flat">実質賃金・給付とも横ばい</option></select></label>
+<label id="firm">集計する保険料<select id="share"><option value="1">本人＋会社</option><option value="0">本人のみ</option></select></label>
+<label id="bon">1995〜2002年度の賞与<select id="bonus"><option value="2">年2か月分</option><option value="0">なし</option><option value="4">年4か月分</option></select></label>
+</div>
+<p id="basis" class="hint"></p><div class="note">税負担、障害・遺族給付、配偶者分を含みません。各世代の実際の平均受給額や、制度全体の損得を示す数値ではありません。</div></section>
+<section><div class="row"><h2>世代別の比較</h2><select id="metric" style="width:auto"><option value="irr">実質内部収益率（IRR）</option><option value="mult">給付倍率</option><option value="npv">20歳時点の純現在価値</option><option value="pair">生涯保険料と老齢給付</option></select></div>
+<div id="plot"></div><div id="focus"></div>
+<div class="row"><label><input id="each" type="checkbox"> 1年刻みですべての生年を表示</label><button id="allcsv">全生年の結果をCSVで保存</button></div>
+<div class="wrap" id="summary"></div><small>金額は万円。生年を押すと下の明細が切り替わります。倍率は割引前の実質給付÷実質保険料。純現在価値は20歳時点に割り引いた給付と保険料の差です。</small>
+</section>
+<section><div class="row"><h2>世代間の差を比べる</h2><div><select style="display:inline;width:auto" id="from"></select> → <select style="display:inline;width:auto" id="to"></select></div></div>
+<div id="diff" class="wrap"></div><small>差は右の世代から左の世代を引いた値です。最下段は両者が85歳まで生存した場合で、寿命の違いを取り除いて比較できます。</small></section>
+<details><summary>2026年12月分までの保険料と給付を確認する</summary><p class="hint">同月まで生存し、加入中は全額納めた人の名目累計です。加入期間が異なり、購買力も異なるので、世代間の比較には上の生涯表を使います。会社員は各年度の平均報酬を使った試算です。</p><div class="wrap" id="past"></div></details>
+<section id="details"><div class="row"><h2>ひとつの世代を詳しく見る</h2><select id="year" style="width:auto"></select></div>
+<div class="grid" id="tiles"></div><p id="single"></p>
+<div id="split" class="wrap"></div><div id="detailnote" class="hint"></div>
+<h3>年度ごとの記録</h3>
+<div class="row"><label><input type="checkbox" id="nom"> 当時の金額（名目）を表示</label><button id="csv">月別の計算明細をCSVで保存</button></div>
+<div id="annual" class="wrap"></div><small>保険料と年金は対象月に計上します。金額が小さい場合は円単位で丸めて0円と表示します。月別ファイルには丸める前の数値も入ります。</small></section>
+<details><summary>計算の仕組みと、今回の試算で分かること</summary>
+<h3>誰を比較するか</h3>
+<p>各年4月2日生まれ、単身で20歳の4月から60歳直前の3月まで加入し、生存中は全額納付する人です。受給権発生の翌月、65歳の5月から死亡月までを計上します。国民年金は1961年4月から480か月加入できる1941年生まれ以降。民間の厚生年金は特別支給の対象外となる男性1961年、女性1966年生まれ以降です。最終はどちらも2010年生まれです。</p>
+<h3>実績と仮定の境目</h3>
+<p>国民年金の定額保険料は2027年度までの公表額。2028年度以降は2027年度の月18,290円を起点に物価と実質賃金で増額します。老齢基礎年金は2006～2026年度の満額を使い、2013年10月改定と1956年4月2日生まれの境界を反映します。年額を12で割り、振込時の端数処理は行いません。</p>
+<p>会社員の給与は男女共通で、1981～2002年度は各年度末の民間の標準報酬月額平均、2003～2025年度は標準賞与を含む年度平均総報酬の月額換算です。年齢による昇給や個人別等級の丸めは反映しません。2026年度からは2025年度の年額4,802,046円を基に物価と実質賃金で延長します。実際の生涯賃金の推計ではありません。</p>
+<p>当時の男女別保険料率を月単位で適用し、労使で折半します。1995年4月～2003年3月は6月と12月に賞与を等分、100円未満切捨て後の1%を加算。これは給付計算には入りません。2003年4月以降は賞与を12か月に均等に配分するため、料率変更時に実際の賞与月とのずれが生じます。</p>
+<p>老齢厚生年金の報酬比例部分は、2003年3月までと4月以降で再評価後の各月報酬に7.125‰・5.481‰を乗じて合計します。従前額は専用の再評価率で7.5‰・5.769‰を乗じた合計×1.082。両者の高い方を採用します。2026年度の再評価率と従前額改定率が基準。2027年度以降の拠出分は、2026年度の再評価率を物価・実質賃金の累積倍率で割って近似します。将来の再評価率と従前額保障は未確定です。基礎年金を加えますが、経過的加算、加給年金、振替加算、在職停止、共済・基金代行分は扱いません。</p>
+<h3>将来をどう置いたか</h3>
+<p>将来の給付は2026年度の基準額から物価を反映し、67歳に達する年度まで実質賃金の伸びも反映します。初期設定は実質賃金年＋0.5%。基礎年金には2024年財政検証の過去30年投影ケースの基礎部分の所得代替率を用い、2026年度36.0%に対する比率を乗じます。2027～2030年度は35.8、35.5、35.3、35.0%、2035・2040・2050・2057年度は33.4、31.4、27.6、25.5%。間は直線補間し、その後は比率固定。報酬比例には追加調整を置きません。</p>
+<p>これは公表見通しを参考にした感度分析です。短期の賃金変動、法定の改定ラグ、名目下限や繰越、将来の基礎年金の底上げ等は再現していません。「調整なし」は基礎部分の低下を外し、「横ばい」は実質賃金の伸びもゼロにします。</p>
+<h3>物価と生存確率</h3>
+<p>各月の円額×112.3÷当月の全国総合CPI（2020年基準）で2025年度価格に換算。1969年12月までは持家の帰属家賃を除く総合を1970年1月で接続。2026年11月の116.2からは年0.8%で月次延長します。将来の年度額の改定には年度平均CPIを使用します。</p>
+<p>20歳時点の生存者を1とし、年齢ごとに4～12月と翌1～3月の死亡確率を一定の死亡強度で月割りします。2025年まで日本版死亡データベース、2026～2070年は社人研の死亡中位、以後は2070年の年齢別死亡確率を固定。105歳以降は105歳平均余命に合わせた指数分布で119歳末まで集計します。月末生存に応じた保険料と月初生存に応じた年金の期待額を求めます。寿命固定では指定年齢の誕生月まで支給します。</p>
+<h3>測っているのは老齢給付と保険料の関係</h3>
+<p>実質IRRは、実質の月次期待収支の現在価値をゼロにする年率です。個人ごとのIRRの平均とは異なります。保険料には障害・遺族給付の財源が含まれ、基礎年金には国庫負担もあります。税による負担、未納・免除、世帯構成、年齢別所得、制度間の移動も含めた世代別の純移転額は今後の検証対象です。</p>
+</details>
+<details><summary>出典とデータ取得先</summary><ol id="refs"></ol><p class="hint">取得・確認日　2027年1月2日。統計の転記・加工とシミュレーションは独自に実施しました。</p></details>
+</main>
+<script>
+const D=__DATA__;
+const refs=__REF__;
+__MODEL__
+__UI__
+</script></html>

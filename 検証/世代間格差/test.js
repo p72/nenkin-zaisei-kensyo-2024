@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict');
+const D=require('./inputs.json'),m=require('./model.js')(D);
+const run=(b,p)=>m.simulate(b,p,true),at=(det,t)=>det.monthly.find(r=>r[0]===t);
+let count=0;const eq=(x,y,tol=.00001)=>{assert(Math.abs(x-y)<tol,x+' versus '+y);count++};
+let n=run(1941,{life:85}),e=run(1961,{plan:'E',life:85});
+eq(at(n,196104)[11],100);eq(at(n,196612)[11],100);eq(at(n,196701)[11],200);eq(at(n,197007)[11],450);
+eq(at(n,200604)[13],0);eq(at(n,200605)[13]*12,792100);
+eq(at(n,201309)[13]*12,786500);eq(at(n,201310)[13]*12,778500);
+eq(at(n,202604)[13]*12,844900);eq(at(e,202605)[13]*12,847300);
+eq(at(e,199506)[8],3075);eq(at(e,200306)[8],0);
+eq(at(e,200303)[7],.1735);eq(at(e,200304)[7],.1358);eq(at(e,201709)[7],.183);
+eq(at(e,202605)[14]*12,Math.max(e.z.A,e.z.B));
+eq(run(1941,{life:70}).z.benPast,n.z.benPast);
+eq(n.z.nomFull,2434320);eq(m.simulate(1961).benPast,847300*8/12);
+eq(m.simulate(1966).nomFull,6439680);
+eq(m.simulate(1966).nomFull-m.simulate(1965).nomFull,(17510-6740)*12);
+eq(m.simulate(1980,{plan:'E',share:0}).paid*2,m.simulate(1980,{plan:'E'}).paid);
+eq(m.simulate(1975,{plan:'E',bonus:0}).benefit,m.simulate(1975,{plan:'E',bonus:4}).benefit);
+assert.throws(()=>m.simulate(1965,{plan:'E',sex:'f'}));
+eq(m.ratio(2057),25.5/36);eq(m.ratio(2045),29.5/36);
+for(let plan of ['N','E'])for(let sex of ['m','f'])for(let y=m.first(plan,sex);y<=2010;y++){
+ const p={plan,sex},a=run(y,p),z=a.z,c=run(y,{...p,life:85,discount:0});
+ eq(c.monthly.filter(r=>r[11]>0).length,480);
+ eq(c.monthly.filter(r=>r[13]>0).length,240);
+ eq(c.z.net,c.z.npv);eq(c.z.nomFull,c.z.paidNom);eq(c.z.years,20);
+ eq(z.paid,z.own+z.employer);
+ eq(a.annual.reduce((s,r)=>s+r.pv,0),z.npv);eq(a.annual.reduce((s,r)=>s+r.paid,0),z.paid);
+ eq(a.annual.reduce((s,r)=>s+r.basic+r.earn,0),z.benefit);
+ eq(a.flow.reduce((s,x,i)=>s+x/(1+z.irr)**(i/12),0),0,.001);
+ assert(a.monthly.every((r,i)=>r.every(Number.isFinite)&&r[3]<=1&&r[3]>=0&&(!i||r[3]<=a.monthly[i-1][3]+1e-10)));
+}
+console.log('PASS',count,'numerical checks + bounds and survival tests');
